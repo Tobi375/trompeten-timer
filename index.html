@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="de"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="description" content="Intervall-Timer zum Trompeteüben: Spielen und Pause im Wechsel, komplett offline.">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Trompete">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#f6bd2b" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#4a3300" media="(prefers-color-scheme: dark)">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" type="image/png" href="icon-192.png">
+<title>Trompeten-Timer</title>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;700&display=swap" rel="stylesheet" crossorigin>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f6bd2b,#4a3300);--ink:light-dark(#2a1a00,#ffdf8a);--on:light-dark(#fff,#2a1a00)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+:root.rest{--bg:light-dark(#1f5f8f,#0b2f4c);--ink:light-dark(#fff,#c4e6ff);--on:light-dark(#123c5c,#0b2f4c)}
+*{box-sizing:border-box;min-width:0}
+html{box-sizing:border-box;height:100%;padding-top:env(safe-area-inset-top,0px)}
+body{height:100%;overscroll-behavior-y:none}
+body{margin:0;background:var(--bg);color:var(--ink);font:500 17px/1.4 Outfit,system-ui,sans-serif;transition:background .3s}
+main{min-height:100%;max-width:560px;margin:auto;padding:20px max(16px,env(safe-area-inset-right,0px)) max(20px,env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px));display:flex;flex-direction:column;align-items:center;justify-content:space-between;gap:18px;text-align:center}
+h1{font-size:18px;margin:0}
+button{font:inherit;color:inherit;background:none;border:2px solid;border-radius:99px;min-height:48px;padding:0 20px;cursor:pointer;touch-action:manipulation}
+:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+.dial{position:relative;width:min(80vw,46vh,420px);aspect-ratio:1}
+.dial svg{width:100%;height:100%;transform:rotate(-90deg)}
+circle{fill:none;stroke:var(--ink);stroke-width:5}
+.face{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
+#phase{font-size:clamp(28px,8vw,40px);font-weight:700;line-height:1}
+.stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;width:100%}
+.stats b{display:block;font-size:34px;line-height:1.1;font-variant-numeric:tabular-nums}
+#num{font-size:clamp(80px,min(28vw,17vh),160px);font-weight:700;line-height:1.05;font-variant-numeric:tabular-nums}
+.row{display:flex;flex-wrap:wrap;gap:12px;justify-content:center}
+#go{background:var(--ink);color:var(--on);border-color:var(--ink);min-width:150px;font-weight:700;font-size:20px;min-height:58px}
+#reset{min-height:58px}
+.set{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;width:100%}
+.step{display:flex;align-items:center;justify-content:center;gap:8px;margin-top:4px}
+.step button{width:44px;min-height:44px;padding:0;font-size:22px;flex:none}
+.step b{min-width:52px;font-size:19px}
+[hidden]{display:none!important}
+#backup{width:100%}
+#backup summary{cursor:pointer;min-height:44px;padding:10px;text-decoration:underline;text-underline-offset:4px}
+#backup p{margin:12px 0}
+#backup label{display:block;margin:14px 0 6px}
+textarea{width:100%;height:110px;font:16px/1.4 ui-monospace,monospace;color:inherit;background:transparent;border:2px solid;border-radius:14px;padding:10px;margin-bottom:12px}
+</style></head><body>
+<main>
+<h1>Trompeten-Timer</h1>
+<div class="dial"><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="46" opacity=".2"/><circle id="arc" cx="50" cy="50" r="46" pathLength="100" stroke-dasharray="100 100"/></svg>
+<div class="face"><div id="phase" aria-live="polite">Spielen</div><div id="num">30</div><div id="round">Runde 1</div></div></div>
+<div class="stats"><div><b id="done">0</b>Durchläufe geschafft</div><div><b id="played">0:00</b>Minuten gespielt</div></div>
+<div class="row"><button id="go">Start</button><button id="reset">Zurücksetzen</button></div>
+<div class="set">
+<div>Spielen<div class="step"><button id="p-minus" aria-label="Spielzeit 5 Sekunden kürzer">−</button><b id="p-val">30 s</b><button id="p-plus" aria-label="Spielzeit 5 Sekunden länger">+</button></div></div>
+<div>Pause<div class="step"><button id="r-minus" aria-label="Pause 5 Sekunden kürzer">−</button><b id="r-val">30 s</b><button id="r-plus" aria-label="Pause 5 Sekunden länger">+</button></div></div>
+</div>
+<button id="sound" aria-pressed="true">Ton an</button>
+<details id="backup"><summary>Einstellungen sichern</summary>
+<div class="row"><button id="b-copy">Sicherung kopieren</button><button id="b-paste">Sicherung einfügen</button></div>
+<p id="b-msg" role="status"></p>
+<div id="b-box" hidden><label id="b-label" for="b-text"></label><textarea id="b-text" autocapitalize="off" autocorrect="off" spellcheck="false"></textarea><button id="b-check">Prüfen</button></div>
+<div id="b-ask" hidden><p id="b-sum"></p><div class="row"><button id="b-yes">Wiederherstellen</button><button id="b-no">Abbrechen</button></div></div>
+</details>
+</main>
+<script>{
+const $=i=>document.getElementById(i);
+// Alle Apps auf tobi375.github.io teilen sich den Speicher: Schlüssel eindeutig halten.
+const KEY='trompeten-timer.app.v1',SKEY='trompeten-timer.sitzung.v1';
+let s={p:30,r:30,sound:true},rest=false,round=1,done=0,played=0,mark=0,left=30000,running=false,end=0,last=0,ac=null,lock=null;
+try{const o=JSON.parse(localStorage.getItem(KEY));
+ if(o){for(const k of['p','r'])if(o[k]>=5&&o[k]<=300)s[k]=o[k];s.sound=o.sound!==false}}catch{}
+left=s.p*1000;
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(s))}catch{}};
+const len=()=>(rest?s.r:s.p)*1000;
+// Zähler von heute merken, falls iOS die App im Hintergrund beendet. Danach startet sie angehalten.
+const today=()=>new Date().toDateString();
+const keep=()=>{try{localStorage.setItem(SKEY,JSON.stringify({tag:today(),rest,round,done,played,left}))}catch{}};
+try{const o=JSON.parse(localStorage.getItem(SKEY));
+ if(o?.tag===today()&&[o.round,o.done,o.played,o.left].every(v=>Number.isFinite(v)&&v>=0)){rest=o.rest===true;round=o.round;done=o.done;played=o.played;left=o.left>0?Math.min(o.left,len()):len()}}catch{}
+let bar='';
+function tint(){const k=String(rest);if(k===bar)return;bar=k;
+ const c=rest?['#1f5f8f','#0b2f4c']:['#f6bd2b','#4a3300'];
+ document.querySelectorAll('meta[name=theme-color]').forEach((m,i)=>m.content=c[i])}
+function beep(f,at=0,d=.15){if(!s.sound||!ac)return;
+ const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime+at;
+ o.type='triangle';o.frequency.value=f;g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.5,t+.01);g.gain.exponentialRampToValueAtTime(.0001,t+d);
+ o.connect(g).connect(ac.destination);o.start(t);o.stop(t+d+.02)}
+const signal=()=>rest?(beep(660),beep(440,.18,.4)):(beep(587),beep(880,.18,.4));
+function draw(){
+ tint();
+ document.documentElement.classList.toggle('rest',rest);
+ const ph=rest?'Pause':'Spielen';if($('phase').textContent!==ph)$('phase').textContent=ph;
+ $('num').textContent=Math.ceil(left/1000);$('round').textContent='Runde '+round;
+ $('done').textContent=done;const ps=Math.floor(played/1000);$('played').textContent=Math.floor(ps/60)+':'+String(ps%60).padStart(2,'0');
+ $('arc').setAttribute('stroke-dasharray',Math.max(0,left/len()*100)+' 100');
+ $('go').textContent=running?'Anhalten':left<len()||rest||round>1?'Weiter':'Start';
+ $('p-val').textContent=s.p+' s';$('r-val').textContent=s.r+' s';
+ $('sound').textContent=s.sound?'Ton an':'Ton aus';$('sound').setAttribute('aria-pressed',s.sound)}
+function tick(){if(!running)return;
+ const now=Date.now();let sw=false;
+ while(now>=end){if(rest)round++;else{done++;played+=end-mark}mark=end;rest=!rest;end+=len();sw=true}
+ if(!rest)played+=now-mark;mark=now;
+ left=end-now;const n=Math.ceil(left/1000);
+ if(sw){signal();keep()}else if(n!==last&&n<=3)beep(500,0,.07);
+ last=n;draw()}
+async function wake(){try{if(running&&!lock){const l=await navigator.wakeLock.request('screen');if(!running)return l.release();lock=l;l.addEventListener('release',()=>{if(lock===l)lock=null})}}catch{}}
+function stop(){running=false;lock?.release();lock=null;keep()}
+$('go').onclick=()=>{
+ if(running){tick();stop()}
+ else{try{ac??=new(window.AudioContext||window.webkitAudioContext)();ac.resume()}catch{}
+  const fresh=left===len();running=true;mark=Date.now();end=mark+left;last=Math.ceil(left/1000);if(fresh)signal();wake()}
+ draw()};
+const reset=()=>{stop();rest=false;round=1;done=0;played=0;left=s.p*1000;keep();draw()};
+$('reset').onclick=reset;
+let pending=null;
+const say=t=>$('b-msg').textContent=t;
+function box(mode,text=''){$('b-ask').hidden=true;$('b-box').hidden=!mode;$('b-check').hidden=mode!=='paste';
+ $('b-text').readOnly=mode==='copy';$('b-text').value=text;
+ $('b-label').textContent=mode==='copy'?'Text markieren und kopieren:':'Text der Sicherung hier einfügen:'}
+$('b-copy').onclick=async()=>{const t=JSON.stringify({app:'trompeten-timer',version:1,daten:s});
+ try{await navigator.clipboard.writeText(t);box();say('Sicherung ist in der Zwischenablage.')}
+ catch{box('copy',t);say('Automatisches Kopieren ging nicht.');$('b-text').focus();$('b-text').select()}};
+$('b-paste').onclick=()=>{box('paste');say('');$('b-text').focus()};
+$('b-check').onclick=()=>{pending=null;$('b-ask').hidden=true;let o;
+ try{o=JSON.parse($('b-text').value.trim())}catch{return say('Das ist kein gültiger Sicherungstext. Bitte vollständig einfügen.')}
+ const d=o?.daten,ok=v=>Number.isInteger(v)&&v>=5&&v<=300;
+ if(o?.app!=='trompeten-timer'||o.version!==1||!d||!ok(d.p)||!ok(d.r)||typeof d.sound!=='boolean')return say('Das ist keine passende Sicherung vom Trompeten-Timer.');
+ pending={p:d.p,r:d.r,sound:d.sound};say('Sicherung ist in Ordnung.');
+ $('b-sum').textContent=`Spielen ${d.p} s, Pause ${d.r} s, Ton ${d.sound?'an':'aus'} übernehmen? Deine jetzigen Einstellungen werden ersetzt, Timer und Zähler beginnen bei null.`;
+ $('b-ask').hidden=false};
+$('b-yes').onclick=()=>{if(!pending)return;s=pending;pending=null;save();reset();box();say('Sicherung wiederhergestellt.')};
+$('b-no').onclick=()=>{pending=null;box();say('Nichts geändert.')};
+$('b-text').oninput=()=>{pending=null;$('b-ask').hidden=true};
+$('sound').onclick=()=>{s.sound=!s.sound;save();draw()};
+for(const[k,isRest]of[['p',false],['r',true]])for(const[n,d]of[['minus',-5],['plus',5]])$(k+'-'+n).onclick=()=>{
+ const v=Math.min(300,Math.max(5,s[k]+d)),diff=(v-s[k])*1000;s[k]=v;save();
+ if(rest===isRest){left=Math.max(1000,Math.min(v*1000,(running?end-Date.now():left)+diff));if(running)end=Date.now()+left}
+ draw()};
+document.addEventListener('visibilitychange',()=>{tick();if(document.hidden)keep();else{audio();wake()}});
+addEventListener('pagehide',()=>{tick();keep()});
+// iOS hält den Ton nach einer Unterbrechung an: beim Zurückkehren und beim nächsten Tippen wieder starten.
+function audio(){if(running&&ac&&ac.state!=='running')ac.resume().catch(()=>{})}
+document.addEventListener('pointerup',audio);
+setInterval(tick,100);draw();
+if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+}</script></body></html>

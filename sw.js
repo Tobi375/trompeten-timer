@@ -1,7 +1,8 @@
 // Trompeten-Timer offline: sofort aus dem Cache, Updates im Hintergrund.
 // Bei einer neuen Version die Zahl erhöhen, damit der alte Cache aufgeräumt wird.
 const PREFIX = "trompeten-timer-";
-const CACHE = PREFIX + "v1";
+const CACHE = PREFIX + "v2";
+const withTimeout = (p, ms) => Promise.race([p, new Promise((r) => setTimeout(() => r(undefined), ms))]); // schwaches Netz blockiert nichts
 const CORE = ["./", "index.html", "manifest.json", "apple-touch-icon.png", "icon-192.png", "icon-512.png"];
 const FONT_CSS = "https://fonts.googleapis.com/css2?family=Outfit:wght@500;700&display=swap";
 
@@ -57,6 +58,7 @@ self.addEventListener("fetch", (e) => {
       if (res.ok) await cache.put(key, res.clone());
       return res;
     };
+    if (!cached && isFont) return { res: (await withTimeout(update().catch(() => null), 2500)) || Response.error() };
     if (!cached) return { res: await update(), later: nav ? repair(cache) : null };
     if (isFont) return { res: cached };
     return { res: cached, later: update().then(() => nav && repair(cache)).catch(() => {}) };
